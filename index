@@ -1,0 +1,422 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Calculator, CheckCircle2, Circle, Info, Plus, Minus, Receipt, Check } from 'lucide-react';
+
+export default function App() {
+  // --- State ---
+  const [course, setCourse] = useState('regular'); // 'regular', 'light', 'oneday'
+  const [attendanceDays, setAttendanceDays] = useState(4);
+  const [options, setOptions] = useState({
+    projectOne: false,
+    aiMoney: false,
+  });
+  const [eventDays, setEventDays] = useState(0);
+  const [isDiscountActive, setIsDiscountActive] = useState(false); // 1DAYの減額フラグ
+
+  // コースが変更されたときの初期値リセット
+  useEffect(() => {
+    if (course === 'light') {
+      setAttendanceDays(4);
+    } else if (course === 'oneday') {
+      setAttendanceDays(1);
+    }
+  }, [course]);
+
+  // --- 計算ロジック ---
+  const breakdown = useMemo(() => {
+    let baseFee = 0;
+    let baseDetail = '';
+    let optionFee = 0;
+    const eventFee = eventDays * 2000;
+
+    // 基本料金の計算
+    if (course === 'regular') {
+      baseFee = 25000;
+      baseDetail = '通い放題';
+    } else if (course === 'light') {
+      if (attendanceDays <= 4) {
+        baseFee = 12000;
+        baseDetail = `月4回まで (現在${attendanceDays}回)`;
+      } else {
+        const extraDays = attendanceDays - 4;
+        const extraFee = extraDays * 3500;
+        baseFee = 12000 + extraFee;
+        
+        // 上限25,000円の適用
+        if (baseFee > 25000) {
+          baseFee = 25000;
+          baseDetail = `基本12,000円 + 追加${extraDays}回 (上限25,000円適用)`;
+        } else {
+          baseDetail = `基本12,000円 + 追加${extraDays}回(${extraFee.toLocaleString()}円)`;
+        }
+      }
+    } else if (course === 'oneday') {
+      // 減額がONなら3500円、OFFなら5000円
+      const unitPrice = isDiscountActive ? 3500 : 5000;
+      baseFee = attendanceDays * unitPrice;
+      
+      // 上限25,000円の適用
+      if (baseFee > 25000) {
+        baseFee = 25000;
+        baseDetail = `${unitPrice.toLocaleString()}円 × ${attendanceDays}日 (上限25,000円適用)`;
+      } else {
+        baseDetail = `${unitPrice.toLocaleString()}円 × ${attendanceDays}日`;
+      }
+    }
+
+    // オプション料金の計算
+    const optionUnitPrice = course === 'regular' ? 3000 : 6000;
+    let optionDetails = [];
+    
+    if (options.projectOne) {
+      optionFee += optionUnitPrice;
+      optionDetails.push(`プロジェクトワン (${optionUnitPrice.toLocaleString()}円)`);
+    }
+    if (options.aiMoney) {
+      optionFee += optionUnitPrice;
+      optionDetails.push(`AI＆お金 (${optionUnitPrice.toLocaleString()}円)`);
+    }
+
+    const total = baseFee + optionFee + eventFee;
+
+    return {
+      baseFee,
+      baseDetail,
+      optionFee,
+      optionDetails,
+      optionUnitPrice,
+      eventFee,
+      total,
+    };
+  }, [course, attendanceDays, options, eventDays, isDiscountActive]);
+
+  // --- UIヘルパー ---
+  const handleDaysChange = (delta) => {
+    setAttendanceDays((prev) => {
+      const newVal = prev + delta;
+      if (newVal < 0) return 0;
+      if (newVal > 31) return 31;
+      return newVal;
+    });
+  };
+
+  const handleEventDaysChange = (delta) => {
+    setEventDays((prev) => {
+      const newVal = prev + delta;
+      if (newVal < 0) return 0;
+      if (newVal > 10) return 10;
+      return newVal;
+    });
+  };
+
+  const toggleOption = (key) => {
+    setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans p-4 md:p-8">
+      <div className="max-w-4xl mx-auto space-y-6">
+        
+        {/* ヘッダー */}
+        <header className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center space-x-4">
+          <div className="bg-blue-100 p-3 rounded-full text-blue-600">
+            <Calculator size={28} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-800">かわちラボまちのスクール料金シュミレーション</h1>
+            <p className="text-slate-500 text-sm mt-1">ご希望のコースやオプションを選択して、月額の目安をご確認ください。</p>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          {/* 左側：入力セクション */}
+          <div className="lg:col-span-2 space-y-6">
+            
+            {/* 1. コース選択 */}
+            <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+              <h2 className="text-lg font-bold mb-4 flex items-center">
+                <span className="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-sm mr-2">1</span>
+                基本コースを選ぶ
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* レギュラー */}
+                <button
+                  onClick={() => setCourse('regular')}
+                  className={`relative p-4 rounded-xl border-2 text-left transition-all ${
+                    course === 'regular' ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-blue-200'
+                  }`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="font-bold text-lg">レギュラー</span>
+                    {course === 'regular' ? <CheckCircle2 className="text-blue-500" size={20} /> : <Circle className="text-slate-300" size={20} />}
+                  </div>
+                  <div className="text-blue-600 font-bold mb-1">25,000円<span className="text-sm font-normal text-slate-500">/月</span></div>
+                  <p className="text-xs text-slate-500">月に何回通ってもOKの通い放題コース</p>
+                </button>
+
+                {/* ライト */}
+                <button
+                  onClick={() => setCourse('light')}
+                  className={`relative p-4 rounded-xl border-2 text-left transition-all ${
+                    course === 'light' ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-blue-200'
+                  }`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="font-bold text-lg">ライト</span>
+                    {course === 'light' ? <CheckCircle2 className="text-blue-500" size={20} /> : <Circle className="text-slate-300" size={20} />}
+                  </div>
+                  <div className="text-blue-600 font-bold mb-1">12,000円<span className="text-sm font-normal text-slate-500">/月〜</span></div>
+                  <p className="text-xs text-slate-500">月4回まで。5回目以降は1回追加+3,500円（上限25,000円）</p>
+                </button>
+
+                {/* 1DAY */}
+                <button
+                  onClick={() => setCourse('oneday')}
+                  className={`relative p-4 rounded-xl border-2 text-left transition-all ${
+                    course === 'oneday' ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-blue-200'
+                  }`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="font-bold text-lg">1DAY</span>
+                    {course === 'oneday' ? <CheckCircle2 className="text-blue-500" size={20} /> : <Circle className="text-slate-300" size={20} />}
+                  </div>
+                  <div className="text-blue-600 font-bold mb-1">5,000円<span className="text-sm font-normal text-slate-500">/回</span></div>
+                  <p className="text-xs text-slate-500">都度払いコース（上限25,000円）。入会3ヶ月間は減額あり。</p>
+                </button>
+              </div>
+            </section>
+
+            {/* 2. 日数入力（レギュラー以外の場合のみ表示） */}
+            {course !== 'regular' && (
+              <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 animate-in fade-in slide-in-from-bottom-2">
+                <h2 className="text-lg font-bold mb-4 flex items-center">
+                  <span className="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-sm mr-2">2</span>
+                  月の利用予定日数を入力
+                </h2>
+
+                {/* 1DAYの時の減額オプション */}
+                {course === 'oneday' && (
+                  <div 
+                    onClick={() => setIsDiscountActive(!isDiscountActive)}
+                    className={`mb-6 p-4 rounded-xl border-2 flex items-start space-x-3 cursor-pointer transition-all ${
+                      isDiscountActive ? 'bg-blue-50 border-blue-400' : 'bg-white border-slate-200 hover:border-blue-200'
+                    }`}
+                  >
+                    <div className="pt-0.5">
+                      <div className={`w-6 h-6 rounded flex items-center justify-center border transition-colors ${
+                        isDiscountActive ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-300'
+                      }`}>
+                        {isDiscountActive && <Check className="text-white w-4 h-4" strokeWidth={3} />}
+                      </div>
+                    </div>
+                    <div>
+                      <div className={`font-bold ${isDiscountActive ? 'text-blue-900' : 'text-slate-700'}`}>入会後3ヶ月間の減額を適用する</div>
+                      <p className={`text-sm mt-1 ${isDiscountActive ? 'text-blue-700' : 'text-slate-500'}`}>
+                        入学決定した月を含む3ヶ月間は、1回あたり5,000円が<span className="font-bold text-red-500">3,500円</span>になります。
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col items-center justify-center py-4">
+                  <div className="flex items-center space-x-6">
+                    <button 
+                      onClick={() => handleDaysChange(-1)}
+                      className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition-colors"
+                    >
+                      <Minus size={24} />
+                    </button>
+                    <div className="text-center w-32">
+                      <span className="text-5xl font-bold text-slate-800">{attendanceDays}</span>
+                      <span className="text-lg text-slate-500 ml-1">日</span>
+                    </div>
+                    <button 
+                      onClick={() => handleDaysChange(1)}
+                      className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition-colors"
+                    >
+                      <Plus size={24} />
+                    </button>
+                  </div>
+                  
+                  {/* アラート表示エリア */}
+                  <div className="mt-4 min-h-[40px]">
+                    {breakdown.baseFee === 25000 && (course === 'light' || course === 'oneday') ? (
+                      <p className="text-blue-600 text-sm bg-blue-50 px-4 py-2 rounded-lg flex items-center animate-in fade-in">
+                        <Info size={16} className="mr-1 flex-shrink-0" />
+                        基本料金は上限の25,000円が適用されています。
+                      </p>
+                    ) : course === 'light' && attendanceDays > 4 ? (
+                      <p className="text-orange-600 text-sm bg-orange-50 px-4 py-2 rounded-lg flex items-center animate-in fade-in">
+                        <Info size={16} className="mr-1 flex-shrink-0" />
+                        5回目以降のため、追加料金（{((attendanceDays - 4) * 3500).toLocaleString()}円）が発生しています。
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* 3. オプション選択 */}
+            <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+              <h2 className="text-lg font-bold mb-4 flex items-center">
+                <span className="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-sm mr-2">
+                  {course === 'regular' ? '2' : '3'}
+                </span>
+                オプションを選ぶ
+              </h2>
+              <div className="space-y-3">
+                {/* プロジェクトワン */}
+                <div 
+                  onClick={() => toggleOption('projectOne')}
+                  className={`flex items-center p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    options.projectOne ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:border-emerald-200'
+                  }`}
+                >
+                  <div className="mr-4">
+                    {options.projectOne ? <CheckCircle2 className="text-emerald-500" size={24} /> : <Circle className="text-slate-300" size={24} />}
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-bold text-slate-800">プロジェクトワン</div>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-bold text-emerald-600">+{breakdown.optionUnitPrice.toLocaleString()}円</span>
+                    <span className="text-xs text-slate-500 block">/月</span>
+                  </div>
+                </div>
+
+                {/* AI＆お金 */}
+                <div 
+                  onClick={() => toggleOption('aiMoney')}
+                  className={`flex items-center p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    options.aiMoney ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:border-emerald-200'
+                  }`}
+                >
+                  <div className="mr-4">
+                    {options.aiMoney ? <CheckCircle2 className="text-emerald-500" size={24} /> : <Circle className="text-slate-300" size={24} />}
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-bold text-slate-800">AI＆お金</div>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-bold text-emerald-600">+{breakdown.optionUnitPrice.toLocaleString()}円</span>
+                    <span className="text-xs text-slate-500 block">/月</span>
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 mt-3 flex items-start">
+                <Info size={14} className="mr-1 mt-0.5 flex-shrink-0" />
+                オプション料金は、選択中の基本コース（レギュラーの場合は各3,000円、それ以外は各6,000円）によって変動します。
+              </p>
+            </section>
+
+            {/* 4. イベント参加 */}
+            <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+              <h2 className="text-lg font-bold mb-4 flex items-center">
+                <span className="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-sm mr-2">
+                  {course === 'regular' ? '3' : '4'}
+                </span>
+                イベント参加（土日祝など）
+              </h2>
+              <p className="text-sm text-slate-600 mb-4">月1回程度開催されるイベントへの参加予定回数を入力してください。（1回2,000円）</p>
+              <div className="flex flex-col items-center justify-center py-2">
+                <div className="flex items-center space-x-6">
+                  <button 
+                    onClick={() => handleEventDaysChange(-1)}
+                    className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition-colors"
+                  >
+                    <Minus size={24} />
+                  </button>
+                  <div className="text-center w-32">
+                    <span className="text-5xl font-bold text-slate-800">{eventDays}</span>
+                    <span className="text-lg text-slate-500 ml-1">回</span>
+                  </div>
+                  <button 
+                    onClick={() => handleEventDaysChange(1)}
+                    className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition-colors"
+                  >
+                    <Plus size={24} />
+                  </button>
+                </div>
+              </div>
+            </section>
+
+          </div>
+
+          {/* 右側：シミュレーション結果（固定表示） */}
+          <div className="lg:col-span-1">
+            <div className="bg-slate-800 text-white rounded-2xl p-6 sticky top-6 shadow-xl">
+              <div className="flex items-center space-x-2 mb-6 text-slate-200 border-b border-slate-700 pb-4">
+                <Receipt size={24} />
+                <h2 className="text-xl font-bold">料金のお見積り</h2>
+              </div>
+
+              <div className="space-y-6">
+                {/* 基本料金 */}
+                <div>
+                  <div className="flex justify-between items-end mb-1">
+                    <span className="text-sm text-slate-300">基本コース料金</span>
+                    <span className="text-xl font-bold">¥{breakdown.baseFee.toLocaleString()}</span>
+                  </div>
+                  <div className="text-xs text-slate-400 bg-slate-700/50 p-2 rounded">
+                    {course === 'regular' && 'レギュラーコース'}
+                    {course === 'light' && 'ライトコース'}
+                    {course === 'oneday' && '1DAYコース'}
+                    <br />
+                    <span className="text-slate-300">{breakdown.baseDetail}</span>
+                  </div>
+                </div>
+
+                {/* オプション料金 */}
+                <div>
+                  <div className="flex justify-between items-end mb-1">
+                    <span className="text-sm text-slate-300">オプション料金</span>
+                    <span className="text-xl font-bold">¥{breakdown.optionFee.toLocaleString()}</span>
+                  </div>
+                  {breakdown.optionDetails.length > 0 ? (
+                    <div className="text-xs text-slate-400 bg-slate-700/50 p-2 rounded space-y-1">
+                      {breakdown.optionDetails.map((detail, idx) => (
+                        <div key={idx} className="flex items-center">
+                          <span className="w-1 h-1 bg-emerald-400 rounded-full mr-2"></span>
+                          {detail}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-500 bg-slate-700/30 p-2 rounded">
+                      選択されていません
+                    </div>
+                  )}
+                </div>
+
+                {/* イベント協力金 */}
+                <div>
+                  <div className="flex justify-between items-end mb-1">
+                    <span className="text-sm text-slate-300">イベント協力金</span>
+                    <span className="text-xl font-bold">¥{breakdown.eventFee.toLocaleString()}</span>
+                  </div>
+                  <div className="text-xs text-slate-400 bg-slate-700/50 p-2 rounded">
+                    {eventDays > 0 ? `2,000円 × ${eventDays}回` : '参加予定なし'}
+                  </div>
+                </div>
+
+                {/* 合計 */}
+                <div className="border-t border-slate-600 pt-6 mt-6">
+                  <div className="text-sm text-slate-300 mb-2 text-center">月額合計目安</div>
+                  <div className="text-4xl font-black text-center text-blue-400 tracking-tight">
+                    <span className="text-2xl mr-1">¥</span>
+                    {breakdown.total.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+              
+              <p className="text-xs text-slate-400 mt-6 text-center">
+                ※この金額はシミュレーションによる目安です。実際の請求金額と異なる場合があります。
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}
